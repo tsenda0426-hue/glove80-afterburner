@@ -1,6 +1,6 @@
 /*
- * Custom ZMK behavior for Afterburner layout:
- *   &ab 0  -> Magic Key (#)
+ * Custom ZMK behavior for Afterburner layout (Theory-Max v2):
+ *   &ab 0  -> Magic Key (#) + Safe multi-char KSR macros
  *   &ab 1  -> Skip Magic Key ($)
  */
 
@@ -23,8 +23,10 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 #if DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT)
 
-#define AB_HIST_LEN 3
-#define AB_SLOTS 4
+#define AB_HIST_LEN      3
+#define AB_SLOTS         4
+#define AB_QUEUE_SIZE    32
+#define AB_SEQ_STEP_MS   3
 
 #define AB_MODE_MAGIC 0
 #define AB_MODE_SKIP  1
@@ -51,14 +53,66 @@ struct ab_rule {
     uint8_t out_id;
 };
 
-/* Magic (#) rules: 6 rules; fallback is repeat last key */
+struct ab_seq_rule {
+    uint8_t in_id;
+    uint8_t len;
+    uint8_t out[4];
+};
+
+struct ab_seq_item {
+    uint8_t usage_id;
+    bool pressed;
+};
+
+/* Magic (#) single-char rules (0ms, hold-repeat compatible); fallback is repeat last key */
 static const struct ab_rule magic_rules[] = {
+    /* Core Afterburner (6) */
     { HID_USAGE_KEY_KEYBOARD_A, HID_USAGE_KEY_KEYBOARD_O },
     { HID_USAGE_KEY_KEYBOARD_G, HID_USAGE_KEY_KEYBOARD_S },
     { HID_USAGE_KEY_KEYBOARD_H, HID_USAGE_KEY_KEYBOARD_Y },
     { HID_USAGE_KEY_KEYBOARD_U, HID_USAGE_KEY_KEYBOARD_E },
     { HID_USAGE_KEY_KEYBOARD_X, HID_USAGE_KEY_KEYBOARD_T },
     { HID_USAGE_KEY_KEYBOARD_Y, HID_USAGE_KEY_KEYBOARD_H },
+
+    /* Theory-Max v2 safe additions (4; zero-loss repeat slots) */
+    { HID_USAGE_KEY_KEYBOARD_Q, HID_USAGE_KEY_KEYBOARD_U },                             /* qu (q## -> que) */
+    { HID_USAGE_KEY_KEYBOARD_J, HID_USAGE_KEY_KEYBOARD_S },                             /* js (j#on -> json) */
+    { HID_USAGE_KEY_KEYBOARD_COMMA_AND_LESS_THAN, HID_USAGE_KEY_KEYBOARD_SPACEBAR },    /* ", " */
+    { HID_USAGE_KEY_KEYBOARD_PERIOD_AND_GREATER_THAN, HID_USAGE_KEY_KEYBOARD_SLASH_AND_QUESTION_MARK }, /* "./" */
+};
+
+/* Magic (#) multi-char KSR rules (zero-loss repeat slots; sent via delayable queue) */
+static const struct ab_seq_rule magic_seq_rules[] = {
+    {
+        .in_id = HID_USAGE_KEY_KEYBOARD_I,
+        .len = 2,
+        .out = { HID_USAGE_KEY_KEYBOARD_O, HID_USAGE_KEY_KEYBOARD_N }, /* i# -> ion */
+    },
+    {
+        .in_id = HID_USAGE_KEY_KEYBOARD_V,
+        .len = 2,
+        .out = { HID_USAGE_KEY_KEYBOARD_E, HID_USAGE_KEY_KEYBOARD_R }, /* v# -> ver */
+    },
+    {
+        .in_id = HID_USAGE_KEY_KEYBOARD_W,
+        .len = 3,
+        .out = { HID_USAGE_KEY_KEYBOARD_I, HID_USAGE_KEY_KEYBOARD_T, HID_USAGE_KEY_KEYBOARD_H }, /* w# -> with */
+    },
+    {
+        .in_id = HID_USAGE_KEY_KEYBOARD_K,
+        .len = 2,
+        .out = { HID_USAGE_KEY_KEYBOARD_E, HID_USAGE_KEY_KEYBOARD_Y }, /* k# -> key */
+    },
+    {
+        .in_id = HID_USAGE_KEY_KEYBOARD_SPACEBAR,
+        .len = 4,
+        .out = {
+            HID_USAGE_KEY_KEYBOARD_T,
+            HID_USAGE_KEY_KEYBOARD_H,
+            HID_USAGE_KEY_KEYBOARD_E,
+            HID_USAGE_KEY_KEYBOARD_SPACEBAR,
+        }, /* Space# -> "the " */
+    },
 };
 
 /* Skip Magic ($) rules: 23 morphs + 9 skip-repeats (no else-repeat) */
@@ -105,6 +159,11 @@ static uint8_t hist_count = 0;
 static struct ab_slot slots[AB_SLOTS];
 static bool emitting_synthetic = false;
 
+static struct ab_seq_item seq_q[AB_QUEUE_SIZE];
+static uint8_t seq_q_head = 0;
+static uint8_t seq_q_tail = 0;
+static struct k_work_delayable ab_seq_work;
+
 static void ab_hist_push(uint8_t usage_id, enum ab_src_kind src) {
     for (int i = AB_HIST_LEN - 1; i > 0; i--) {
         hist[i] = hist[i - 1];
@@ -129,6 +188,19 @@ static uint8_t ab_lookup_magic(void) {
     return prev; /* fallback: repeat */
 }
 
+static const struct ab_seq_rule *ab_lookup_magic_seq(void) {
+    if (hist_count < 1 || hist[0].usage_id == 0) {
+        return NULL;
+    }
+    uint8_t prev = hist[0].usage_id;
+    for (size_t i = 0; i < ARRAY_SIZE(magic_seq_rules); i++) {
+        if (magic_seq_rules[i].in_id == prev) {
+            return &magic_seq_rules[i];
+        }
+    }
+    return NULL;
+}
+
 static uint8_t ab_lookup_skip(void) {
     if (hist_count < 2 || hist[1].usage_id == 0) {
         return 0;
@@ -148,6 +220,67 @@ static int ab_emit(uint8_t usage_id, bool pressed, int64_t timestamp) {
         ZMK_HID_USAGE(HID_USAGE_KEY, usage_id), pressed, timestamp);
     emitting_synthetic = false;
     return ret;
+}
+
+static bool ab_seq_q_empty(void) {
+    return seq_q_head == seq_q_tail;
+}
+
+static bool ab_seq_q_push(uint8_t usage_id, bool pressed) {
+    uint8_t next = (uint8_t)((seq_q_head + 1) % AB_QUEUE_SIZE);
+    if (next == seq_q_tail) {
+        return false;
+    }
+    seq_q[seq_q_head].usage_id = usage_id;
+    seq_q[seq_q_head].pressed = pressed;
+    seq_q_head = next;
+    return true;
+}
+
+static bool ab_seq_q_pop(struct ab_seq_item *out) {
+    if (ab_seq_q_empty()) {
+        return false;
+    }
+    *out = seq_q[seq_q_tail];
+    seq_q_tail = (uint8_t)((seq_q_tail + 1) % AB_QUEUE_SIZE);
+    return true;
+}
+
+static void ab_seq_work_handler(struct k_work *work) {
+    ARG_UNUSED(work);
+
+    struct ab_seq_item item;
+    if (ab_seq_q_pop(&item)) {
+        ab_emit(item.usage_id, item.pressed, k_uptime_get());
+    }
+
+    if (!ab_seq_q_empty()) {
+        k_work_schedule(&ab_seq_work, K_MSEC(AB_SEQ_STEP_MS));
+    }
+}
+
+static void ab_emit_seq(const struct ab_seq_rule *rule, enum ab_src_kind src, int64_t timestamp) {
+    bool was_idle = ab_seq_q_empty();
+
+    /* Push history immediately so rapid chained #/$ stays accurate */
+    for (uint8_t i = 0; i < rule->len; i++) {
+        ab_hist_push(rule->out[i], src);
+    }
+
+    for (uint8_t i = 0; i < rule->len; i++) {
+        if (was_idle && i == 0) {
+            /* First key-down fires immediately (0ms perceived latency) */
+            ab_emit(rule->out[0], true, timestamp);
+            ab_seq_q_push(rule->out[0], false);
+        } else {
+            ab_seq_q_push(rule->out[i], true);
+            ab_seq_q_push(rule->out[i], false);
+        }
+    }
+
+    if (was_idle && !ab_seq_q_empty()) {
+        k_work_schedule(&ab_seq_work, K_MSEC(AB_SEQ_STEP_MS));
+    }
 }
 
 static void ab_slot_set(uint32_t position, uint8_t usage_id) {
@@ -183,6 +316,11 @@ static int on_keymap_binding_pressed(struct zmk_behavior_binding *binding,
         if (hist_count >= 1 && hist[0].src == AB_SRC_SKIP) {
             out_id = ab_lookup_skip();
         } else {
+            const struct ab_seq_rule *seq = ab_lookup_magic_seq();
+            if (seq != NULL) {
+                ab_emit_seq(seq, src, event.timestamp);
+                return ZMK_BEHAVIOR_OPAQUE;
+            }
             out_id = ab_lookup_magic();
         }
     } else if (binding->param1 == AB_MODE_SKIP) {
@@ -212,6 +350,7 @@ static int on_keymap_binding_pressed(struct zmk_behavior_binding *binding,
 
 static int on_keymap_binding_released(struct zmk_behavior_binding *binding,
                                       struct zmk_behavior_binding_event event) {
+    ARG_UNUSED(binding);
     uint8_t out_id = ab_slot_take(event.position);
     if (out_id != 0) {
         ab_emit(out_id, false, event.timestamp);
@@ -241,6 +380,7 @@ ZMK_SUBSCRIPTION(behavior_afterburner, zmk_keycode_state_changed);
 
 static int behavior_afterburner_init(const struct device *dev) {
     ARG_UNUSED(dev);
+    k_work_init_delayable(&ab_seq_work, ab_seq_work_handler);
     return 0;
 }
 
