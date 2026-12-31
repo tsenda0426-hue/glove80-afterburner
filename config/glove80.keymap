@@ -1,6 +1,8 @@
 /*
- * Glove80 Afterburner (Full Hardware Magic + Skip Magic) + Plover Steno Layer
- *   Layer 0 (DEFAULT): Afterburner (&ab 0 = #, &ab 1 = $)
+ * Glove80 Afterburner (2026-01-17 Latest, Full Hardware Magic + Skip Magic)
+ *       + Plover Steno Layer (NKRO)
+ *   Layer 0 (DEFAULT): Afterburner 2026-01-17 (&ab 0 = #, &ab 1 = $)
+ *                      Both index fingers top <-> bottom flipped (D/V, K/X, Z/', C/W)
  *   Layer 1 (LOWER):   Lower + 1 -> switch to STENO
  *   Layer 4 (STENO):   Standard Plover QWERTY steno layout (NKRO)
  *                      Press LOWER key (or right inner thumb) to return to Afterburner
@@ -97,12 +99,17 @@
         compatible = "zmk,keymap";
 
         default_layer {
+            // Afterburner (2026-01-17 update: index top/bottom flipped)
+            //   Top: J B G V X   | ' W O U ,
+            //   Mid: Q H N S T M | # $ A E I -
+            //   Bot: Y P F D K   | Z C / ; .
+            //   Thumbs L: R L BSPC  |  Thumbs R: LALT RET SPACE
             bindings = <
             &kp F1         &kp F2   &kp F3      &kp F4      &kp F5                                                                                         &kp F6  &kp F7      &kp F8      &kp F9      &kp F10
             &kp EQUAL      &kp N1   &kp N2      &kp N3      &kp N4      &kp N5                                                                     &kp N6  &kp N7  &kp N8      &kp N9      &kp N0      &kp MINUS
-            &kp TAB        &kp J    &kp B       &kp G       &kp D       &kp K                                                                      &kp Z   &kp C   &kp O       &kp U       &kp COMMA   &kp BSLH
+            &kp TAB        &kp J    &kp B       &kp G       &kp V       &kp X                                                                      &kp SQT &kp W   &kp O       &kp U       &kp COMMA   &kp BSLH
             &kp Q          &kp H    &kp N       &kp S       &kp T       &kp M                                                                      &ab 0   &ab 1   &kp A       &kp E       &kp I       &kp MINUS
-            &kp GRAVE      &kp Y    &kp P       &kp F       &kp V       &kp X   &kp LSHFT   &kp LCTRL   &layer_td  &kp LGUI  &kp RCTRL &kp RSHFT   &kp SQT &kp W   &kp FSLH    &kp SEMI    &kp DOT     &kp PG_UP
+            &kp GRAVE      &kp Y    &kp P       &kp F       &kp D       &kp K   &kp LSHFT   &kp LCTRL   &layer_td  &kp LGUI  &kp RCTRL &kp RSHFT   &kp Z   &kp C   &kp FSLH    &kp SEMI    &kp DOT     &kp PG_UP
             &magic MAGIC 0 &kp ESC  &kp END     &kp LEFT    &kp RIGHT           &kp R       &kp L       &kp BSPC   &kp LALT  &kp RET   &kp SPACE           &kp UP  &kp DOWN    &kp LBKT    &kp RBKT    &kp PG_DN
             >;
         };
