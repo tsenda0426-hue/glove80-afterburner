@@ -1,11 +1,11 @@
 /*
- * Glove80 Theory-Max Config:
- *   L0 DEFAULT:      Afterburner 2026-01-17 (&ab 0=#, &ab 1=$) + Timeless Bilateral HRM + Code Combos
- *   L1 SYM:          Full programming symbols (home row :;-_= / (){}[] / => -> != ===)
+ * Glove80 Theory-Max v2 Config:
+ *   L0 DEFAULT:      Afterburner 2026-01-17 (&ab 0=#+KSR, &ab 1=$) + Timeless Bilateral HRM + 13 Code Combos
+ *   L1 SYM:          Full programming symbols (home row :;-_= / (){}[] / => -> != === / R-thumb () {} [])
  *   L2 NAV:          Hold Space -> Home-row arrows, word nav, undo/cut/copy/paste/save/find
  *   L3 NUM:          Numpad + F1-F12 + Media + (NUM + 1 -> STENO)
  *   L4 STENO:        Plover QWERTY Steno (NKRO)
- *   L5 MAGIC:        BT / RGB / Bootloader
+ *   L5 MAGIC:        BT / RGB / Bootloader (Hold L5 key + Q [L-R4 col0] / - [R-R4 col5])
  *   L6 FACTORY_TEST: Factory test
  */
 
@@ -46,7 +46,7 @@
             #binding-cells = <1>;
         };
 
-        // Bilateral Timeless Home Row Mods (NOT placed on R, L, #, $)
+        // Bilateral Timeless Home Row Mods (NOT placed on R, L, #, $, -)
         hml: homerow_mod_left {
             compatible = "zmk,behavior-hold-tap";
             #binding-cells = <2>;
@@ -71,7 +71,7 @@
             hold-trigger-on-release;
         };
 
-        // Fast thumb layer-tap (Space/NAV, Enter/NUM, Bksp/SYM)
+        // Fast thumb layer-tap (Space/NAV, Enter/NUM)
         lt_t: thumb_layer_tap {
             compatible = "zmk,behavior-hold-tap";
             #binding-cells = <2>;
@@ -285,24 +285,33 @@
             layers = <DEFAULT>;
             bindings = <&m_brace>;
         };
+
+        // ' + W -> [] with cursor inside
+        combo_brkt {
+            timeout-ms = <35>;
+            require-prior-idle-ms = <100>;
+            key-positions = <28 29>;
+            layers = <DEFAULT>;
+            bindings = <&m_brkt>;
+        };
     };
 
     keymap {
         compatible = "zmk,keymap";
 
-        // Layer 0: Afterburner 2026-01-17 + Bilateral HRM (GASC) + One-Shot Shift + Thumb Layers
+        // Layer 0: Afterburner 2026-01-17 + Bilateral HRM + Theory-Max v2 Thumbs
         default_layer {
             bindings = <
             &kp F1         &kp F2        &kp F3        &kp F4         &kp F5                                                                                                                  &kp F6       &kp F7         &kp F8        &kp F9         &kp F10
             &kp EQUAL      &kp N1        &kp N2        &kp N3         &kp N4         &kp N5                                                                                 &kp N6            &kp N7       &kp N8         &kp N9        &kp N0         &kp MINUS
             &kp TAB        &kp J         &kp B         &kp G          &kp V          &kp X                                                                                  &kp SQT           &kp W        &kp O          &kp U         &kp COMMA      &kp BSLH
-            &kp Q          &hml LGUI H   &hml LALT N   &hml LSHFT S   &hml LCTRL T   &kp M                                                                                  &ab 0             &ab 1        &hmr RCTRL A   &hmr RSHFT E  &hmr LALT I    &hmr RGUI MINUS
-            &kp GRAVE      &kp Y         &kp P         &kp F          &kp D          &kp K     &sk LSHFT  &mo NUM       &mo SYM       &kp LGUI     &kp RCTRL    &sk RSHFT   &kp Z             &kp C        &kp FSLH       &kp SEMI      &kp DOT        &kp PG_UP
-            &magic MAGIC 0 &kp ESC       &kp END       &kp LEFT       &kp RIGHT                &kp R      &kp L         &lt_t SYM BSPC &kp LALT    &lt_t NUM RET &lt_t NAV SPACE              &kp UP       &kp DOWN       &kp LBKT      &kp RBKT       &kp PG_DN
+            &kp Q          &hml LGUI H   &hml LALT N   &hml LSHFT S   &hml LCTRL T   &kp M                                                                                  &ab 0             &ab 1        &hmr RCTRL A   &hmr RSHFT E  &hmr LALT I    &kp MINUS
+            &kp GRAVE      &kp Y         &kp P         &kp F          &kp D          &kp K     &sk LSHFT  &mo NUM       &kp LALT      &kp LGUI     &sk RCTRL    &sk RSHFT   &kp Z             &kp C        &kp FSLH       &kp SEMI      &kp DOT        &kp PG_UP
+            &magic MAGIC 0 &kp ESC       &kp END       &kp LEFT       &kp RIGHT                &kp R      &kp L         &mo SYM       &kp BSPC     &lt_t NUM RET &lt_t NAV SPACE              &kp UP       &kp DOWN       &kp LBKT      &kp RBKT       &kp PG_DN
             >;
         };
 
-        // Layer 1: SYM (programming home row)
+        // Layer 1: SYM (programming home row + R-thumb () {} [])
         sym_layer {
             bindings = <
             &trans         &trans        &trans        &trans         &trans                                                                                                                  &trans       &trans         &trans        &trans         &trans
@@ -310,7 +319,7 @@
             &kp TAB        &kp EXCL      &kp AT        &kp HASH       &kp DLLR       &kp PRCNT                                                                              &kp CARET         &kp AMPS     &kp STAR       &kp PLUS      &kp TILDE      &kp GRAVE
             &kp QMARK      &kp COLON     &kp SEMI      &kp MINUS      &kp UNDER      &kp EQUAL                                                                              &kp LPAR          &kp RPAR     &kp LBRC       &kp RBRC      &kp LBKT       &kp RBKT
             &kp GRAVE      &kp LT        &kp GT        &kp FSLH       &kp BSLH       &kp PIPE  &trans     &trans        &trans        &trans       &trans       &trans      &kp DQT           &kp SQT      &m_fat_arrow   &m_arrow      &m_neq         &m_eq3
-            &magic MAGIC 0 &m_scope      &m_eq2        &m_paren       &m_brace                 &m_brkt    &trans        &trans        &trans       &trans       &trans                        &trans       &trans         &trans        &trans         &trans
+            &magic MAGIC 0 &m_scope      &m_eq2        &m_paren       &m_brace                 &trans     &trans        &trans        &m_paren     &m_brace     &m_brkt                       &trans       &trans         &trans        &trans         &trans
             >;
         };
 
