@@ -1,11 +1,12 @@
 /*
- * Glove80 Afterburner (2026-01-17 Latest, Full Hardware Magic + Skip Magic)
- *       + Plover Steno Layer (NKRO)
- *   Layer 0 (DEFAULT): Afterburner 2026-01-17 (&ab 0 = #, &ab 1 = $)
- *                      Both index fingers top <-> bottom flipped (D/V, K/X, Z/', C/W)
- *   Layer 1 (LOWER):   Lower + 1 -> switch to STENO
- *   Layer 4 (STENO):   Standard Plover QWERTY steno layout (NKRO)
- *                      Press LOWER key (or right inner thumb) to return to Afterburner
+ * Glove80 Theory-Max Config:
+ *   L0 DEFAULT:      Afterburner 2026-01-17 (&ab 0=#, &ab 1=$) + Timeless Bilateral HRM + Code Combos
+ *   L1 SYM:          Full programming symbols (home row :;-_= / (){}[] / => -> != ===)
+ *   L2 NAV:          Hold Space -> Home-row arrows, word nav, undo/cut/copy/paste/save/find
+ *   L3 NUM:          Numpad + F1-F12 + Media + (NUM + 1 -> STENO)
+ *   L4 STENO:        Plover QWERTY Steno (NKRO)
+ *   L5 MAGIC:        BT / RGB / Bootloader
+ *   L6 FACTORY_TEST: Factory test
  */
 
 #include <behaviors.dtsi>
@@ -15,14 +16,28 @@
 #include <dt-bindings/zmk/outputs.h>
 #include <dt-bindings/zmk/rgb.h>
 
-#define HYPER LC(LS(LG(LALT)))
+// Layers
+#define DEFAULT      0
+#define SYM          1
+#define NAV          2
+#define NUM          3
+#define STENO        4
+#define MAGIC        5
+#define FACTORY_TEST 6
 
-// layers
-#define DEFAULT 0
-#define LOWER 1
-#define MAGIC 2
-#define FACTORY_TEST 3
-#define STENO 4
+// Glove80 key positions for bilateral HRM
+#define KEYS_L 0 1 2 3 4 10 11 12 13 14 15 22 23 24 25 26 27 34 35 36 37 38 39 46 47 48 49 50 51 64 65 66 67 68
+#define KEYS_R 5 6 7 8 9 16 17 18 19 20 21 28 29 30 31 32 33 40 41 42 43 44 45 58 59 60 61 62 63 75 76 77 78 79
+#define THUMBS 52 53 54 55 56 57 69 70 71 72 73 74
+
+&sk {
+    release-after-ms = <1000>;
+    quick-release;
+};
+
+&caps_word {
+    continue-list = <UNDERSCORE MINUS BACKSPACE DELETE>;
+};
 
 / {
     behaviors {
@@ -31,17 +46,43 @@
             #binding-cells = <1>;
         };
 
-        layer_td: tap_dance_0 {
-            compatible = "zmk,behavior-tap-dance";
-            label = "LAYER_TAP_DANCE";
-            #binding-cells = <0>;
+        // Bilateral Timeless Home Row Mods (NOT placed on R, L, #, $)
+        hml: homerow_mod_left {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            flavor = "balanced";
+            tapping-term-ms = <280>;
+            quick-tap-ms = <175>;
+            require-prior-idle-ms = <150>;
+            bindings = <&kp>, <&kp>;
+            hold-trigger-key-positions = <KEYS_R THUMBS>;
+            hold-trigger-on-release;
+        };
+
+        hmr: homerow_mod_right {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            flavor = "balanced";
+            tapping-term-ms = <280>;
+            quick-tap-ms = <175>;
+            require-prior-idle-ms = <150>;
+            bindings = <&kp>, <&kp>;
+            hold-trigger-key-positions = <KEYS_L THUMBS>;
+            hold-trigger-on-release;
+        };
+
+        // Fast thumb layer-tap (Space/NAV, Enter/NUM, Bksp/SYM)
+        lt_t: thumb_layer_tap {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            flavor = "balanced";
             tapping-term-ms = <200>;
-            bindings = <&mo LOWER>, <&to LOWER>;
+            quick-tap-ms = <175>;
+            bindings = <&mo>, <&kp>;
         };
 
         magic: magic_hold_tap {
             compatible = "zmk,behavior-hold-tap";
-            label = "MAGIC_HOLD_TAP";
             #binding-cells = <2>;
             flavor = "tap-preferred";
             tapping-term-ms = <200>;
@@ -50,92 +91,278 @@
     };
 
     macros {
-        rgb_ug_status_macro: rgb_ug_status_macro_0 {
-            label = "RGB_UG_STATUS";
+        m_fat_arrow: m_fat_arrow {
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
-            bindings
-                = <&rgb_ug RGB_STATUS>;
+            bindings = <&kp EQUAL &kp GT>;
+        };
+
+        m_arrow: m_arrow {
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            bindings = <&kp MINUS &kp GT>;
+        };
+
+        m_neq: m_neq {
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            bindings = <&kp EXCL &kp EQUAL>;
+        };
+
+        m_eq2: m_eq2 {
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            bindings = <&kp EQUAL &kp EQUAL>;
+        };
+
+        m_eq3: m_eq3 {
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            bindings = <&kp EQUAL &kp EQUAL &kp EQUAL>;
+        };
+
+        m_scope: m_scope {
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            bindings = <&kp COLON &kp COLON>;
+        };
+
+        m_paren: m_paren {
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            bindings = <&kp LPAR &kp RPAR &kp LEFT>;
+        };
+
+        m_brace: m_brace {
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            bindings = <&kp LBRC &kp RBRC &kp LEFT>;
+        };
+
+        m_brkt: m_brkt {
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            bindings = <&kp LBKT &kp RBKT &kp LEFT>;
+        };
+
+        rgb_ug_status_macro: rgb_ug_status_macro_0 {
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            bindings = <&rgb_ug RGB_STATUS>;
         };
 
         bt_0: bt_profile_macro_0 {
-            label = "BT_0";
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
-            bindings
-                = <&out OUT_BLE>,
-                  <&bt BT_SEL 0>;
+            bindings = <&out OUT_BLE>, <&bt BT_SEL 0>;
         };
 
         bt_1: bt_profile_macro_1 {
-            label = "BT_1";
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
-            bindings
-                = <&out OUT_BLE>,
-                  <&bt BT_SEL 1>;
+            bindings = <&out OUT_BLE>, <&bt BT_SEL 1>;
         };
 
         bt_2: bt_profile_macro_2 {
-            label = "BT_2";
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
-            bindings
-                = <&out OUT_BLE>,
-                  <&bt BT_SEL 2>;
+            bindings = <&out OUT_BLE>, <&bt BT_SEL 2>;
         };
 
         bt_3: bt_profile_macro_3 {
-            label = "BT_3";
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
-            bindings
-                = <&out OUT_BLE>,
-                  <&bt BT_SEL 3>;
+            bindings = <&out OUT_BLE>, <&bt BT_SEL 3>;
+        };
+    };
+
+    combos {
+        compatible = "zmk,combos";
+
+        // Both upper thumb shifts -> Caps Word (SCREAMING_SNAKE_CASE / KEBAB-CASE)
+        combo_caps_word {
+            timeout-ms = <40>;
+            key-positions = <52 57>;
+            layers = <DEFAULT>;
+            bindings = <&caps_word>;
+        };
+
+        // J + B -> Esc
+        combo_esc {
+            timeout-ms = <35>;
+            require-prior-idle-ms = <100>;
+            key-positions = <23 24>;
+            layers = <DEFAULT>;
+            bindings = <&kp ESC>;
+        };
+
+        // Y + P -> Tab
+        combo_tab {
+            timeout-ms = <35>;
+            require-prior-idle-ms = <100>;
+            key-positions = <47 48>;
+            layers = <DEFAULT>;
+            bindings = <&kp TAB>;
+        };
+
+        // G + V -> _ (snake_case)
+        combo_unds {
+            timeout-ms = <35>;
+            require-prior-idle-ms = <100>;
+            key-positions = <25 26>;
+            layers = <DEFAULT>;
+            bindings = <&kp UNDER>;
+        };
+
+        // V + X -> - (kebab-case)
+        combo_minus {
+            timeout-ms = <35>;
+            require-prior-idle-ms = <100>;
+            key-positions = <26 27>;
+            layers = <DEFAULT>;
+            bindings = <&kp MINUS>;
+        };
+
+        // D + K -> !=
+        combo_neq {
+            timeout-ms = <35>;
+            require-prior-idle-ms = <100>;
+            key-positions = <50 51>;
+            layers = <DEFAULT>;
+            bindings = <&m_neq>;
+        };
+
+        // Z + C -> =>
+        combo_fat_arrow {
+            timeout-ms = <35>;
+            require-prior-idle-ms = <100>;
+            key-positions = <58 59>;
+            layers = <DEFAULT>;
+            bindings = <&m_fat_arrow>;
+        };
+
+        // / + ; -> ->
+        combo_arrow {
+            timeout-ms = <35>;
+            require-prior-idle-ms = <100>;
+            key-positions = <60 61>;
+            layers = <DEFAULT>;
+            bindings = <&m_arrow>;
+        };
+
+        // ; + . -> ===
+        combo_eq3 {
+            timeout-ms = <35>;
+            require-prior-idle-ms = <100>;
+            key-positions = <61 62>;
+            layers = <DEFAULT>;
+            bindings = <&m_eq3>;
+        };
+
+        // , + \ -> ::
+        combo_scope {
+            timeout-ms = <35>;
+            require-prior-idle-ms = <100>;
+            key-positions = <32 33>;
+            layers = <DEFAULT>;
+            bindings = <&m_scope>;
+        };
+
+        // U + , -> () with cursor inside
+        combo_paren {
+            timeout-ms = <35>;
+            require-prior-idle-ms = <100>;
+            key-positions = <31 32>;
+            layers = <DEFAULT>;
+            bindings = <&m_paren>;
+        };
+
+        // I + - -> {} with cursor inside
+        combo_brace {
+            timeout-ms = <35>;
+            require-prior-idle-ms = <100>;
+            key-positions = <44 45>;
+            layers = <DEFAULT>;
+            bindings = <&m_brace>;
         };
     };
 
     keymap {
         compatible = "zmk,keymap";
 
+        // Layer 0: Afterburner 2026-01-17 + Bilateral HRM (GASC) + One-Shot Shift + Thumb Layers
         default_layer {
-            // Afterburner (2026-01-17 update: index top/bottom flipped)
-            //   Top: J B G V X   | ' W O U ,
-            //   Mid: Q H N S T M | # $ A E I -
-            //   Bot: Y P F D K   | Z C / ; .
-            //   Thumbs L: R L BSPC  |  Thumbs R: LALT RET SPACE
             bindings = <
-            &kp F1         &kp F2   &kp F3      &kp F4      &kp F5                                                                                         &kp F6  &kp F7      &kp F8      &kp F9      &kp F10
-            &kp EQUAL      &kp N1   &kp N2      &kp N3      &kp N4      &kp N5                                                                     &kp N6  &kp N7  &kp N8      &kp N9      &kp N0      &kp MINUS
-            &kp TAB        &kp J    &kp B       &kp G       &kp V       &kp X                                                                      &kp SQT &kp W   &kp O       &kp U       &kp COMMA   &kp BSLH
-            &kp Q          &kp H    &kp N       &kp S       &kp T       &kp M                                                                      &ab 0   &ab 1   &kp A       &kp E       &kp I       &kp MINUS
-            &kp GRAVE      &kp Y    &kp P       &kp F       &kp D       &kp K   &kp LSHFT   &kp LCTRL   &layer_td  &kp LGUI  &kp RCTRL &kp RSHFT   &kp Z   &kp C   &kp FSLH    &kp SEMI    &kp DOT     &kp PG_UP
-            &magic MAGIC 0 &kp ESC  &kp END     &kp LEFT    &kp RIGHT           &kp R       &kp L       &kp BSPC   &kp LALT  &kp RET   &kp SPACE           &kp UP  &kp DOWN    &kp LBKT    &kp RBKT    &kp PG_DN
+            &kp F1         &kp F2        &kp F3        &kp F4         &kp F5                                                                                                                  &kp F6       &kp F7         &kp F8        &kp F9         &kp F10
+            &kp EQUAL      &kp N1        &kp N2        &kp N3         &kp N4         &kp N5                                                                                 &kp N6            &kp N7       &kp N8         &kp N9        &kp N0         &kp MINUS
+            &kp TAB        &kp J         &kp B         &kp G          &kp V          &kp X                                                                                  &kp SQT           &kp W        &kp O          &kp U         &kp COMMA      &kp BSLH
+            &kp Q          &hml LGUI H   &hml LALT N   &hml LSHFT S   &hml LCTRL T   &kp M                                                                                  &ab 0             &ab 1        &hmr RCTRL A   &hmr RSHFT E  &hmr LALT I    &hmr RGUI MINUS
+            &kp GRAVE      &kp Y         &kp P         &kp F          &kp D          &kp K     &sk LSHFT  &mo NUM       &mo SYM       &kp LGUI     &kp RCTRL    &sk RSHFT   &kp Z             &kp C        &kp FSLH       &kp SEMI      &kp DOT        &kp PG_UP
+            &magic MAGIC 0 &kp ESC       &kp END       &kp LEFT       &kp RIGHT                &kp R      &kp L         &lt_t SYM BSPC &kp LALT    &lt_t NUM RET &lt_t NAV SPACE              &kp UP       &kp DOWN       &kp LBKT      &kp RBKT       &kp PG_DN
             >;
         };
 
-        lower_layer {
+        // Layer 1: SYM (programming home row)
+        sym_layer {
             bindings = <
-            &kp C_BRI_DN      &kp C_BRI_UP        &kp C_PREV      &kp C_NEXT      &kp C_PP                                                                                                           &kp C_MUTE   &kp C_VOL_DN &kp C_VOL_UP  &none           &kp PAUSE_BREAK
-            &trans            &to STENO           &none           &none           &none           &kp HOME                                                                              &kp LPAR     &kp KP_NUM   &kp KP_EQUAL &kp KP_DIVIDE &kp KP_MULTIPLY &kp PSCRN
-            &trans            &none               &none           &kp UP          &none           &kp END                                                                               &kp RPAR     &kp KP_N7    &kp KP_N8    &kp KP_N9     &kp KP_MINUS    &kp SLCK
-            &trans            &none               &kp LEFT        &kp DOWN        &kp RIGHT       &kp PG_UP                                                                             &kp PRCNT    &kp KP_N4    &kp KP_N5    &kp KP_N6     &kp KP_PLUS     &none
-            &trans            &kp K_CMENU         &none           &kp F11         &kp F12         &kp PG_DN       &trans      &trans      &to DEFAULT &trans      &trans      &trans    &kp COMMA    &kp KP_N1    &kp KP_N2    &kp KP_N3     &kp KP_ENTER    &trans
-            &trans            &kp CAPS            &kp INS         &kp F11         &kp F12                         &trans      &trans      &trans      &trans      &trans      &trans                 &kp KP_N0    &kp KP_N0    &kp KP_DOT    &kp KP_ENTER    &trans
+            &trans         &trans        &trans        &trans         &trans                                                                                                                  &trans       &trans         &trans        &trans         &trans
+            &trans         &trans        &trans        &trans         &trans         &trans                                                                                 &trans            &trans       &trans         &trans        &trans         &trans
+            &kp TAB        &kp EXCL      &kp AT        &kp HASH       &kp DLLR       &kp PRCNT                                                                              &kp CARET         &kp AMPS     &kp STAR       &kp PLUS      &kp TILDE      &kp GRAVE
+            &kp QMARK      &kp COLON     &kp SEMI      &kp MINUS      &kp UNDER      &kp EQUAL                                                                              &kp LPAR          &kp RPAR     &kp LBRC       &kp RBRC      &kp LBKT       &kp RBKT
+            &kp GRAVE      &kp LT        &kp GT        &kp FSLH       &kp BSLH       &kp PIPE  &trans     &trans        &trans        &trans       &trans       &trans      &kp DQT           &kp SQT      &m_fat_arrow   &m_arrow      &m_neq         &m_eq3
+            &magic MAGIC 0 &m_scope      &m_eq2        &m_paren       &m_brace                 &m_brkt    &trans        &trans        &trans       &trans       &trans                        &trans       &trans         &trans        &trans         &trans
             >;
         };
 
+        // Layer 2: NAV (Hold Space -> arrows, word jumps, editing on home row)
+        nav_layer {
+            bindings = <
+            &trans         &trans        &trans        &trans         &trans                                                                                                                  &trans       &trans         &trans        &trans         &trans
+            &trans         &trans        &trans        &trans         &trans         &trans                                                                                 &trans            &trans       &trans         &trans        &trans         &trans
+            &kp ESC        &kp LC(Z)     &kp LC(X)     &kp LC(C)      &kp LC(V)      &kp LC(Y)                                                                              &kp HOME          &kp LC(LEFT) &kp PG_DN      &kp PG_UP     &kp LC(RIGHT)  &kp END
+            &kp TAB        &kp LGUI      &kp LALT      &kp LSHFT      &kp LCTRL      &kp LC(A)                                                                              &kp BSPC          &kp LEFT     &kp DOWN       &kp UP        &kp RIGHT      &kp DEL
+            &caps_word     &kp LC(LS(Z)) &kp LC(F)     &kp LC(S)      &kp LC(BSPC)   &kp LC(DEL) &trans   &trans        &trans        &trans       &trans       &trans      &kp LC(BSPC)      &kp LC(HOME) &kp LC(END)    &kp RET       &kp TAB        &kp LC(DEL)
+            &magic MAGIC 0 &trans        &trans        &trans         &trans                   &kp BSPC   &kp DEL       &kp LC(BSPC)  &trans       &trans       &trans                        &trans       &trans         &trans        &trans         &trans
+            >;
+        };
+
+        // Layer 3: NUM + F1-F12 + Media + (NUM + 1 -> STENO)
+        num_layer {
+            bindings = <
+            &kp C_BRI_DN   &kp C_BRI_UP  &kp C_PREV    &kp C_NEXT     &kp C_PP                                                                                                                &kp C_MUTE   &kp C_VOL_DN   &kp C_VOL_UP  &none          &kp PAUSE_BREAK
+            &trans         &to STENO     &none         &none          &none          &kp HOME                                                                               &kp LPAR          &kp KP_NUM   &kp KP_EQUAL   &kp KP_DIVIDE &kp KP_MULTIPLY &kp PSCRN
+            &trans         &kp F1        &kp F2        &kp F3         &kp F4         &kp END                                                                                &kp RPAR          &kp KP_N7    &kp KP_N8      &kp KP_N9     &kp KP_MINUS   &kp SLCK
+            &trans         &kp F5        &kp F6        &kp F7         &kp F8         &kp PG_UP                                                                              &kp PRCNT         &kp KP_N4    &kp KP_N5      &kp KP_N6     &kp KP_PLUS    &none
+            &trans         &kp F9        &kp F10       &kp F11        &kp F12        &kp PG_DN &trans     &trans        &to DEFAULT   &trans       &trans       &trans      &kp COMMA         &kp KP_N1    &kp KP_N2      &kp KP_N3     &kp KP_ENTER   &trans
+            &magic MAGIC 0 &kp CAPS      &kp INS       &none          &none                    &trans     &trans        &trans        &trans       &trans       &trans                        &kp KP_N0    &kp KP_N0      &kp KP_DOT    &kp KP_ENTER   &trans
+            >;
+        };
+
+        // Layer 4: Standard Plover QWERTY Steno (NKRO)
+        steno_layer {
+            bindings = <
+            &kp F1         &kp F2        &kp F3        &kp F4         &kp F5                                                                                                                  &kp F6       &kp F7         &kp F8        &kp F9         &kp F10
+            &kp EQUAL      &kp N1        &kp N2        &kp N3         &kp N4         &kp N5                                                                                 &kp N6            &kp N7       &kp N8         &kp N9        &kp N0         &kp MINUS
+            &none          &kp Q         &kp W         &kp E          &kp R          &kp T                                                                                  &kp Y             &kp U        &kp I          &kp O         &kp P          &kp LBKT
+            &kp BSPC       &kp A         &kp S         &kp D          &kp F          &kp G                                                                                  &kp H             &kp J        &kp K          &kp L         &kp SEMI       &kp SQT
+            &none          &none         &none         &none          &none          &none     &none      &none         &to DEFAULT   &none        &none        &none       &none             &none        &none          &none         &none          &none
+            &magic MAGIC 0 &none         &none         &none          &none                    &kp C      &kp V         &kp BSPC      &to DEFAULT  &kp N        &kp M                         &none        &none          &none         &none          &none
+            >;
+        };
+
+        // Layer 5: MAGIC (BT / RGB / Bootloader)
         magic_layer {
             bindings = <
-            &bt BT_CLR        &none               &none           &none           &none                                                                                                           &none      &none      &none      &none      &bt BT_CLR_ALL
-            &none             &none               &none           &none           &none           &none                                                                                &none      &none      &none      &none      &none      &none
-            &none             &rgb_ug RGB_SPI     &rgb_ug RGB_SAI &rgb_ug RGB_HUI &rgb_ug RGB_BRI &rgb_ug RGB_TOG                                                                      &none      &none      &none      &none      &none      &none
-            &bootloader       &rgb_ug RGB_SPD     &rgb_ug RGB_SAD &rgb_ug RGB_HUD &rgb_ug RGB_BRD &rgb_ug RGB_EFF                                                                      &none      &none      &none      &none      &none      &bootloader
-            &sys_reset        &none               &none           &none           &none           &none           &bt_2     &bt_3     &none            &none     &none     &none       &none      &none      &none      &none      &none      &sys_reset
-            &none             &none               &none           &none           &none                           &bt_0     &bt_1     &out OUT_USB     &none     &none     &none                  &none      &none      &none      &none      &to FACTORY_TEST
+            &bt BT_CLR     &none         &none         &none          &none                                                                                                                   &none        &none          &none         &none          &bt BT_CLR_ALL
+            &none          &none         &none         &none          &none          &none                                                                                  &none             &none        &none          &none         &none          &none
+            &none          &rgb_ug RGB_SPI &rgb_ug RGB_SAI &rgb_ug RGB_HUI &rgb_ug RGB_BRI &rgb_ug RGB_TOG                                                                  &none             &none        &none          &none         &none          &none
+            &bootloader    &rgb_ug RGB_SPD &rgb_ug RGB_SAD &rgb_ug RGB_HUD &rgb_ug RGB_BRD &rgb_ug RGB_EFF                                                                  &none             &none        &none          &none         &none          &bootloader
+            &sys_reset     &none         &none         &none          &none          &none     &bt_2      &bt_3         &none         &none        &none        &none       &none             &none        &none          &none         &none          &sys_reset
+            &none          &none         &none         &none          &none                    &bt_0      &bt_1         &out OUT_USB  &none        &none        &none                         &none        &none          &none         &none          &to FACTORY_TEST
             >;
         };
 
+        // Layer 6: FACTORY_TEST
         factory_test_layer {
             bindings = <
             &kp N0   &kp N6   &kp N2   &kp N8   &kp N4                                                                              &kp N4   &kp N8   &kp N2   &kp N6   &kp N0
@@ -144,22 +371,6 @@
             &kp N3   &kp N9   &kp N5   &kp N1   &kp N7   &kp N2                                                            &kp N2   &kp N7   &kp N1   &kp N5   &kp N9   &kp N3
             &kp N4   &kp N0   &kp N6   &kp N2   &kp N8   &kp N3   &kp N4   &kp N5   &kp N6      &kp N6   &kp N5   &kp N4   &kp N3   &kp N8   &kp N2   &kp N6   &kp N0   &kp N4
             &kp N5   &kp N1   &kp N7   &kp N3   &kp N9            &kp N7   &kp N8   &kp N9      &kp N9   &kp N8   &kp N7            &kp N9   &kp N3   &kp N7   &kp N1   &kp N5
-            >;
-        };
-
-        steno_layer {
-            // Standard Plover QWERTY Steno Mapping:
-            //   Number bar (#): 1 2 3 4 5 | 6 7 8 9 0
-            //   Left  top/bot:  Q(S-) W(T-) E(P-) R(H-) T(*)  /  A(S-) S(K-) D(W-) F(R-) G(*)
-            //   Right top/bot:  Y(*) U(-F) I(-P) O(-L) P(-T) [(-D)  /  H(*) J(-R) K(-B) L(-G) ;(-S) '(-Z)
-            //   Thumbs:         C(A) V(O)  |  N(E) M(U)
-            bindings = <
-            &kp F1         &kp F2   &kp F3   &kp F4   &kp F5                                                                                          &kp F6  &kp F7  &kp F8    &kp F9    &kp F10
-            &kp EQUAL      &kp N1   &kp N2   &kp N3   &kp N4   &kp N5                                                                         &kp N6  &kp N7  &kp N8  &kp N9    &kp N0    &kp MINUS
-            &none          &kp Q    &kp W    &kp E    &kp R    &kp T                                                                          &kp Y   &kp U   &kp I   &kp O     &kp P     &kp LBKT
-            &kp BSPC       &kp A    &kp S    &kp D    &kp F    &kp G                                                                          &kp H   &kp J   &kp K   &kp L     &kp SEMI  &kp SQT
-            &none          &none    &none    &none    &none    &none    &none     &none     &to DEFAULT  &none       &none     &none          &none   &none   &none   &none     &none     &none
-            &magic MAGIC 0 &none    &none    &none    &none             &kp C     &kp V     &kp BSPC     &to DEFAULT &kp N     &kp M                  &none   &none   &none     &none     &none
             >;
         };
     };
